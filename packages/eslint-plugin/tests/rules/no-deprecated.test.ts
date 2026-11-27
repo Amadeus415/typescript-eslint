@@ -790,6 +790,59 @@ const x: A = { deprecatedField: 'string' };
       ],
     },
     `
+declare function f(sel: { anchor: number } | string): void;
+f({ anchor: 1 });
+    `,
+    `
+declare function f(sel?: { anchor: number } | 'start' | 'end'): void;
+f({ anchor: 1 });
+    `,
+    `
+const x: { anchor: number } | \`#\${string}\` = { anchor: 1 };
+    `,
+    `
+enum Direction {
+  Up = 'up',
+  Down = 'down',
+}
+const x: { anchor: number } | Direction = { anchor: 1 };
+    `,
+    `
+type Id = string & { __brand: 'id' };
+const x: { anchor: number } | Id = { anchor: 1 };
+    `,
+    `
+declare global {
+  interface Number {
+    /** @deprecated */
+    legacy(): void;
+  }
+  interface BigInt {
+    /** @deprecated */
+    legacy(): void;
+  }
+  interface Boolean {
+    /** @deprecated */
+    legacy(): void;
+  }
+  interface Symbol {
+    /** @deprecated */
+    legacy(): void;
+  }
+}
+const x: { legacy: boolean } | number | bigint | boolean | symbol = {
+  legacy: true,
+};
+export {};
+    `,
+    `
+function A(props: { anchor: number } | string) {
+  return <div />;
+}
+
+const a = <A anchor={1} />;
+    `,
+    `
 interface Foo {
   /** @deprecated */
   deprecatedProperty: string;
@@ -4461,6 +4514,111 @@ interface AProps {
 }
 
 function A(props: AProps | { c: string }) {
+  return <div />;
+}
+
+const a = <A b="" />;
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { name: 'b', reason: 'Use `c` instead.' },
+          endColumn: 15,
+          endLine: 11,
+          line: 11,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+  b?: string;
+}
+declare function f(options: Options | string): void;
+f({ a: 'x' });
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 6,
+          endLine: 8,
+          line: 8,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface Options {
+  /** @deprecated Use \`href\` instead. */
+  anchor?: string;
+}
+const x: Options | string = { anchor: 'x' };
+      `,
+      errors: [
+        {
+          column: 31,
+          data: { name: 'anchor', reason: 'Use `href` instead.' },
+          endColumn: 37,
+          endLine: 6,
+          line: 6,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface A {
+  /** @deprecated Use \`b\` instead. */
+  a?: string;
+}
+interface B {
+  b?: string;
+}
+const x: (A & B) | number = { a: 'x' };
+      `,
+      errors: [
+        {
+          column: 31,
+          data: { name: 'a', reason: 'Use `b` instead.' },
+          endColumn: 32,
+          endLine: 9,
+          line: 9,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+declare const sel: { anchor: number } | string;
+sel['anchor'];
+      `,
+      errors: [
+        {
+          column: 5,
+          data: {
+            name: 'anchor',
+            reason: 'A legacy feature for browser compatibility',
+          },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'deprecatedWithReason',
+        },
+      ],
+    },
+    {
+      code: `
+interface AProps {
+  /** @deprecated Use \`c\` instead. */
+  b?: string;
+}
+
+function A(props: AProps | string) {
   return <div />;
 }
 

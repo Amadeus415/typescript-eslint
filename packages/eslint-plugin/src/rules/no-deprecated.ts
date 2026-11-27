@@ -228,8 +228,16 @@ export default createRule<Options, MessageIds>({
     function getPropertyDeprecation(
       type: ts.Type,
       propertyName: string,
+      skipPrimitives = false,
     ): { reason: string; type: ts.Type } | undefined {
       for (const constituent of tsutils.unionConstituents(type)) {
+        // An object literal or the attributes of a JSX element are never a
+        // primitive, so their keys cannot refer to the members of a primitive
+        // constituent, such as the deprecated `String.prototype.anchor`.
+        if (skipPrimitives && isPrimitiveType(constituent)) {
+          continue;
+        }
+
         const reason = getJsDocDeprecation(
           constituent.getProperty(propertyName),
         );
@@ -354,7 +362,7 @@ export default createRule<Options, MessageIds>({
         'Expected JSX opening element name to have contextualType',
       );
 
-      return getPropertyDeprecation(contextualType, propertyName)?.reason;
+      return getPropertyDeprecation(contextualType, propertyName, true)?.reason;
     }
 
     function getDeprecationReason(node: IdentifierLike): string | undefined {
@@ -470,7 +478,11 @@ export default createRule<Options, MessageIds>({
         return;
       }
 
-      const deprecation = getPropertyDeprecation(contextualType, propertyName);
+      const deprecation = getPropertyDeprecation(
+        contextualType,
+        propertyName,
+        true,
+      );
       if (!deprecation) {
         return;
       }
@@ -594,4 +606,23 @@ function getReportedNodeName(node: IdentifierLike): string {
   }
 
   return node.name;
+}
+
+/**
+ * Whether only primitive values are assignable to the type, as with `string`,
+ * `'a'`, an enum, or the branded `string & { __brand: true }`.
+ */
+function isPrimitiveType(type: ts.Type): boolean {
+  return tsutils
+    .intersectionConstituents(type)
+    .some(part =>
+      tsutils.isTypeFlagSet(
+        part,
+        ts.TypeFlags.StringLike |
+          ts.TypeFlags.NumberLike |
+          ts.TypeFlags.BigIntLike |
+          ts.TypeFlags.BooleanLike |
+          ts.TypeFlags.ESSymbolLike,
+      ),
+    );
 }
